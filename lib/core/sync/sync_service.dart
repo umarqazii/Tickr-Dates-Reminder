@@ -5,14 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/events/domain/tickr_event.dart';
 import '../database/database_provider.dart';
+import '../notifications/notification_service.dart';
 
 class SyncService {
   final Isar _isar;
+  final NotificationService _notifications;
   final SupabaseClient _supabase = Supabase.instance.client;
   bool _isSyncing = false;
   bool _needsResync = false;
 
-  SyncService(this._isar);
+  SyncService(this._isar,this._notifications);
 
   // This is the main function we will call to trigger a sync
   Future<void> sync() async {
@@ -143,6 +145,8 @@ class SyncService {
 
     final remoteSyncIds = <String>{};
 
+    bool hasLocalChanges = false;
+
     await _isar.writeTxn(() async {
       for (final remote in remoteData) {
         final syncId = remote['sync_id'] as String;
@@ -156,6 +160,7 @@ class SyncService {
           // Soft-deleted in the cloud — drop any non-pending-delete local copy.
           if (localEvent != null && !localEvent.isDeleted) {
             await _isar.tickrEvents.delete(localEvent.id);
+            hasLocalChanges = true;
           }
           continue;
         }
@@ -174,6 +179,7 @@ class SyncService {
             ..isDeleted = false;
 
           await _isar.tickrEvents.put(newEvent);
+          hasLocalChanges = true;
         } else {
           if (localEvent.isDeleted) {
             // Pending local delete — don't let stale remote data touch this row.
@@ -191,6 +197,7 @@ class SyncService {
               ..syncStatus = 1;
 
             await _isar.tickrEvents.put(localEvent);
+            hasLocalChanges = true;
           }
         }
       }
@@ -204,13 +211,20 @@ class SyncService {
         if (local.syncStatus != 1) continue;
         if (!remoteSyncIds.contains(local.syncId)) {
           await _isar.tickrEvents.delete(local.id);
+          hasLocalChanges = true;
         }
       }
     });
+    if (hasLocalChanges) {
+      final activeEvents = await _isar.tickrEvents.filter().isDeletedEqualTo(false).findAll();
+      await _notifications.rescheduleAll(activeEvents);
+      debugPrint('Cloud sync complete: Notifications synced across devices');
+    }
   }
 }
 
 final syncServiceProvider = Provider<SyncService>((ref) {
   final isar = ref.watch(isarProvider);
-  return SyncService(isar);
+  final notifications = ref.watch(notificationServiceProvider);
+  return SyncService(isar, notifications);
 });

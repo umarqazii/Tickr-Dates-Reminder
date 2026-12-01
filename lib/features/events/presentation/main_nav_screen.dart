@@ -5,6 +5,7 @@ import 'calendar_screen.dart';
 import 'events_screen.dart';
 import 'widgets/add_event_sheet.dart';
 import '../../../core/sync/sync_service.dart';
+import '../../reminders/presentation/scheduled_reminders_screen.dart';
 import '../../tasks/presentation/tasks_screen.dart';
 import '../../tasks/presentation/widgets/add_task_sheet.dart';
 
@@ -19,7 +20,6 @@ class MainNavScreen extends ConsumerStatefulWidget {
 }
 
 class _MainNavScreenState extends ConsumerState<MainNavScreen> {
-
   @override
   void initState() {
     super.initState();
@@ -37,21 +37,23 @@ class _MainNavScreenState extends ConsumerState<MainNavScreen> {
       const EventsScreen(),
       const CalendarScreen(),
       const TasksScreen(),
+      const ScheduledRemindersScreen(),
     ];
 
-    // The Tasks tab (index 2) adds a task; every other tab adds an event.
-    const tasksTabIndex = 2;
-    final isTasksTab = currentIndex == tasksTabIndex;
+    final isTasksTab = currentIndex == 2;
+    final isRemindersTab = currentIndex == 3;
 
     return Scaffold(
       body: screens[currentIndex],
       floatingActionButtonLocation: FloatingActionButtonLocation.miniEndFloat,
-      floatingActionButton: FloatingActionButton.small(
-        onPressed: () => isTasksTab
-            ? showAddTaskSheet(context)
-            : showAddEventSheet(context),
-        child: const Icon(Icons.add_rounded, size: 22),
-      ),
+      floatingActionButton: isRemindersTab
+          ? null
+          : FloatingActionButton.small(
+              onPressed: () => isTasksTab
+                  ? showAddTaskSheet(context)
+                  : showAddEventSheet(context),
+              child: const Icon(Icons.add_rounded, size: 22),
+            ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: currentIndex,
         onDestinationSelected: (index) {
@@ -72,6 +74,11 @@ class _MainNavScreenState extends ConsumerState<MainNavScreen> {
             icon: Icon(Icons.checklist_outlined),
             selectedIcon: Icon(Icons.checklist_rounded),
             label: 'Tasks',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.notifications_outlined),
+            selectedIcon: Icon(Icons.notifications),
+            label: 'Reminders',
           ),
         ],
       ),
